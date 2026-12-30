@@ -1,0 +1,38 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+build/
+backend/target/
+*.tsbuildinfo
+
+# env & secrets (NEVER commit real credentials)
+.env
+.env.*
+!.env.example
+
+# local uploads & runtime data
+uploads/
+apps/api/uploads/
+logs/
+*.log
+
+# test artifacts
+coverage/
+test-results/
+playwright-report/
+
+# editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# local scratch / automation artifacts
+.tmp/
+
+# misc
+*.local

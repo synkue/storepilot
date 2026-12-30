@@ -1,0 +1,9 @@
+package com.storepilot.modules.purchase.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.storepilot.modules.purchase.entity.PurReturnItem;
+import org.apache.ibatis.annotations.Mapper;
+
+@Mapper
+public interface PurReturnItemMapper extends BaseMapper<PurReturnItem> {
+}

@@ -1,0 +1,118 @@
+# StorePilot 一键部署（PostgreSQL + Redis + 后端 + PC 管理端 + H5 移动端）
+# 使用前：cp .env.example .env 并按注释填写 DB_PASSWORD / REDIS_PASSWORD / JWT_SECRET 等
+# 启动：docker compose up -d --build
+# 初始化演示数据：docker compose run --rm seed
+# 访问：PC 管理端 http://localhost:8080 ，H5 移动端 http://localhost:8081 ，后端 http://localhost:3000
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-storepilot}
+      POSTGRES_USER: ${DB_USERNAME:-storepilot}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?请在 .env 中设置 DB_PASSWORD}
+      TZ: Asia/Shanghai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-storepilot} -d ${DB_NAME:-storepilot}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?请在 .env 中设置 REDIS_PASSWORD}
+      TZ: Asia/Shanghai
+    command: ["sh", "-c", "redis-server --appendonly yes --requirepass \"$${REDIS_PASSWORD}\""]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_PORT: 3000
+      DATABASE_URL: postgresql://${DB_USERNAME:-storepilot}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-storepilot}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      REDIS_FALLBACK: ${REDIS_FALLBACK:-memory}
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 中设置 JWT_SECRET（至少 32 位随机字符串）}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
+      LOGIN_MAX_FAIL: ${LOGIN_MAX_FAIL:-5}
+      LOGIN_LOCK_MINUTES: ${LOGIN_LOCK_MINUTES:-15}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-ChangeMe@2026}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin@2026}
+      UPLOAD_DIR: /app/uploads
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:8081,http://127.0.0.1:8080,http://127.0.0.1:8081}
+      AI_PROVIDER: ${AI_PROVIDER:-openai-compatible}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-20000}
+      TZ: Asia/Shanghai
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+
+  # 演示数据初始化（一次性任务，不随 up 启动）：docker compose run --rm seed
+  seed:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    profiles: ["seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_PORT: 3000
+      DATABASE_URL: postgresql://${DB_USERNAME:-storepilot}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-storepilot}?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      REDIS_FALLBACK: ${REDIS_FALLBACK:-memory}
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 中设置 JWT_SECRET（至少 32 位随机字符串）}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-ChangeMe@2026}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin@2026}
+      UPLOAD_DIR: /app/uploads
+      TZ: Asia/Shanghai
+    command: ["--storepilot.seed=true", "--spring.main.web-application-type=none"]
+
+  admin:
+    build:
+      context: ./web/admin
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${ADMIN_PORT:-8080}:80"
+
+  h5:
+    build:
+      context: ./web/h5
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${H5_PORT:-8081}:80"
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:

@@ -1,0 +1,101 @@
+spring:
+  application:
+    name: storepilot-api
+  config:
+    import: optional:file:../.env.local[.properties],optional:file:../.env[.properties]
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    validate-on-migrate: true
+    clean-disabled: true
+    table: flyway_schema_history
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
+      timeout: 1500ms
+      connect-timeout: 1500ms
+      lettuce:
+        shutdown-timeout: 200ms
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+    default-property-inclusion: always
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 20MB
+  task:
+    scheduling:
+      pool:
+        size: 2
+
+server:
+  port: ${APP_PORT:3000}
+  servlet:
+    context-path: /
+  tomcat:
+    max-swallow-size: -1
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    default-enum-type-handler: org.apache.ibatis.type.EnumTypeHandler
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deletedAt
+      logic-delete-value: now()
+      logic-not-delete-value: "null"
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.storepilot.modules
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    persist-authorization: true
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    root: INFO
+    com.storepilot: INFO
+    org.springframework.security: WARN
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+  health:
+    redis:
+      enabled: false
+
+storepilot:
+  db:
+    url: ${DATABASE_URL:postgresql://postgres:postgres@localhost:5432/storepilot_dev}
+  api-prefix: /api/v1
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:3000}
+  upload-dir: ${UPLOAD_DIR:uploads}
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174}
+  jwt:
+    secret: ${JWT_SECRET:change_me_in_env_at_least_32_characters_long_123456}
+    expires-in: ${JWT_EXPIRES_IN:12h}
+  login:
+    max-fail: ${LOGIN_MAX_FAIL:5}
+    lock-minutes: ${LOGIN_LOCK_MINUTES:15}
+  redis:
+    fallback: ${REDIS_FALLBACK:memory}
+  ai:
+    provider: ${AI_PROVIDER:openai-compatible}
+    base-url: ${AI_BASE_URL:}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:}
+    timeout-ms: ${AI_TIMEOUT_MS:20000}

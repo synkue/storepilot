@@ -1,0 +1,17 @@
+# 自动化测试专用配置（@ActiveProfiles("test")）。
+# 测试库与开发库必须隔离：默认连接 storepilot_test，可通过环境变量 TEST_DATABASE_URL 覆盖；
+# 凭据优先使用 URL 中的用户名/密码，也可用 DB_USERNAME / DB_PASSWORD 覆盖（与主配置一致）。
+# 脚本 scripts/test.sh 会显式传入 TEST_DATABASE_URL，且测试启动时会校验库名必须以 _test 结尾。
+storepilot:
+  db:
+    url: ${TEST_DATABASE_URL:postgresql://postgres:postgres@localhost:5432/storepilot_test}
+  redis:
+    fallback: memory
+  cors-origins: http://localhost:5173,http://127.0.0.1:5173
+
+logging:
+  level:
+    root: WARN
+    com.storepilot: INFO
+    org.flywaydb: WARN
+    com.zaxxer.hikari: WARN
